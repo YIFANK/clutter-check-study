@@ -51,7 +51,8 @@ Same page, served at `/exp2/` (the page sets `STUDY_EXP = 2`; on the artifact th
 ```
 python3 backend/load_responses.py data/responses.csv > data/responses.json   # sheet exported as CSV
 python3 analysis/analyze.py data/responses.json        # tables + analysis/results.json
-python3 analysis/figures.py                            # analysis/fig_first_check.png, fig_accuracy.png, fig_participants.png
+python3 analysis/figures.py                            # analysis/fig_*.png, one file per figure
+python3 analysis/tables.py                             # analysis/tables/*.csv and *.tex
 ```
 
 `analysis/models.py` holds the models (task-directed, largest overlap area, nearest-first, uniform). `analyze.py` takes `--exclude-sid PREFIX` and `--max-uncued FRACTION` to drop participants. Response data and results are not kept in this repository.

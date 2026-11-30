@@ -73,4 +73,32 @@ ax.tick_params(length=0)
 ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.16), handlelength=1)
 fig.tight_layout()
 fig.savefig(os.path.join(HERE, "fig_participants.png"), dpi=200)
-print("wrote fig_first_check.png, fig_accuracy.png, fig_participants.png")
+plt.close(fig)
+
+# Experiment 2: one figure per measure
+R2 = json.load(open(os.path.join(HERE, "results.json")))["experiment2"]
+if R2.get("n_participants"):
+    def exp2_bars(values, title, fname, ylabel="% of trials"):
+        fig, ax = plt.subplots(figsize=(5.6, 3.9))
+        for j, (who, label, col) in enumerate(WHO):
+            ax.bar(j, values[who], 0.62, color=col, linewidth=0)
+            ax.text(j, values[who] + 1.5, "%.0f" % values[who], ha="center", va="bottom", fontsize=8, color=INK)
+        ax.set_xticks(range(len(WHO)))
+        ax.set_xticklabels([l.replace(" ", "\n").replace("-", "-\n") for _, l, _ in WHO])
+        ax.set_ylim(0, 112)
+        ax.set_yticks([0, 25, 50, 75, 100])
+        ax.set_ylabel(ylabel)
+        ax.set_title(title, loc="left", fontsize=10, fontweight="bold")
+        style(ax)
+        fig.tight_layout()
+        fig.savefig(os.path.join(HERE, fname), dpi=200)
+        plt.close(fig)
+
+    h = R2["human"]
+    exp2_bars({"human": 100 * h["first_top_p"], **{m: 100 * R2[m]["first_top_p"] for m, _, _ in WHO[1:]}},
+              "Experiment 2: first check is the object most likely to collide", "fig_exp2_first_most_likely.png")
+    exp2_bars({"human": 100 * h["first_nearest"], **{m: 100 * R2[m]["first_nearest"] for m, _, _ in WHO[1:]}},
+              "Experiment 2: first check is the nearest object", "fig_exp2_first_nearest.png")
+    exp2_bars({"human": 100 * h["correct"], **{m: 100 * R2[m]["accuracy"] for m, _, _ in WHO[1:]}},
+              "Experiment 2: fits / collides answer is correct", "fig_exp2_accuracy.png")
+print("wrote fig_first_check.png, fig_accuracy.png, fig_participants.png and the fig_exp2_*.png files")
