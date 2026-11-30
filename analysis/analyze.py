@@ -1,0 +1,247 @@
+"""Compare participants with the three models. Prints tables and writes analysis/results.json.
+
+Usage:
+  python3 backend/load_responses.py data/responses.csv > data/responses.json
+  python3 analysis/analyze.py data/responses.json [--exclude-sid PREFIX ...] [--max-uncued 0.33]
+
+--exclude-sid   drop participants whose id starts with PREFIX (e.g. the author's own run)
+--max-uncued    drop participants who made more than this fraction of their checks on the uncued side
+"""
+import argparse
+import json
+import os
+import random
+import sys
+from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(__file__))
+import models as M
+
+DECOY_TYPES = ("critical", "critical2")  # trials where the closest object cannot change the answer
+TYPES = ("critical", "critical2", "congruent", "congruent2")
+
+
+def mean(xs):
+    xs = list(xs)
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
+def load(path, exclude, max_uncued):
+    sessions = json.load(open(path))
+    keep, dropped = [], []
+    for s in sessions:
+        checks = [c for t in s["trials"] for c in t["checks"]]
+        s["uncued_rate"] = mean(not c["onCuedSide"] for c in checks) if checks else 0.0
+        why = None
+        if not s["complete"]:
+            why = "incomplete"
+        elif any(s["sid"].startswith(p) for p in exclude):
+            why = "excluded by id"
+        elif max_uncued is not None and s["uncued_rate"] > max_uncued:
+            why = "uncued-side checks %.0f%%" % (100 * s["uncued_rate"])
+        (dropped if why else keep).append((s, why))
+    return [s for s, _ in keep], dropped
+
+
+def crossing(o):
+    return 0.0 < o["p"] < 1.0
+
+
+def analyse_trial(t, cache):
+    """Attach model predictions to one human trial. `cache` shares simulations between people who saw the same item."""
+    key = (t["layout"], t["cue"]) if all("tx" in o for o in t["objects"]) and t.get("truthDraws") is None else None
+    objs = M.prepare(t["objects"], t["cue"])
+    if key is None or key not in cache:
+        pred = {m: M.model_summary(m, objs) for m in M.MODELS}
+        if key is not None:
+            cache[key] = pred
+    else:
+        pred = cache[key]
+    by_id = {o["id"]: o for o in objs}
+    seq = [c["o"] for c in t["checks"]]
+    first = by_id[seq[0]] if seq else None
+    nearest = min(objs, key=lambda o: o["d"])
+    # what an ideal responder would answer after the participant's own reveals
+    rng = random.Random(hash((t["layout"], t["cue"], tuple(seq))) & 0xFFFFFFFF)
+    ideal = mean(M.respond(objs, seq, rng) == t["truth"] for _ in range(50))
+    # was the answer already settled when they stopped / did they keep checking after it was settled?
+    settled_at = next((k for k in range(len(seq) + 1) if M.error(M.p_collide(objs, seq[:k])) < 1e-12), None)
+    return {
+        "objs": objs, "pred": pred, "first": first, "nearest": nearest, "seq": seq, "ideal": ideal,
+        "settled_at": settled_at,
+        "first_crossing": bool(first and crossing(first)),
+        "first_nearest": bool(first and first["id"] == nearest["id"]),
+        "first_cued_side": bool(first and first["side"] == t["cue"]),
+    }
+
+
+def model_first_rate(pred, objs, test):
+    """Probability that a model's first check satisfies `test` (0 when the model makes no check)."""
+    by_id = {o["id"]: o for o in objs}
+    return sum(p for i, p in pred["first"].items() if test(by_id[i]))
+
+
+def experiment1(sessions):
+    cache = {}
+    rows = []  # one row per human trial
+    for s in sessions:
+        for t in s["trials"]:
+            a = analyse_trial(t, cache)
+            rows.append({"sid": s["sid"], "group": s["group"], "type": t["cuedType"], "layout": t["layout"], "cue": t["cue"],
+                         "correct": t["correct"], "n_checks": t["nChecks"], **a})
+    out = {"n_participants": len(sessions), "n_trials": len(rows)}
+
+    def block(name, sel):
+        r = [x for x in rows if sel(x)]
+        nearest_id = lambda x: x["nearest"]["id"]
+        res = {
+            "n_trials": len(r),
+            "human": {
+                "first_crossing": mean(x["first_crossing"] for x in r),
+                "first_nearest": mean(x["first_nearest"] for x in r),
+                "first_cued_side": mean(x["first_cued_side"] for x in r),
+                "accuracy": mean(x["correct"] for x in r),
+                "n_checks": mean(x["n_checks"] for x in r),
+                "accuracy_ideal_given_own_checks": mean(x["ideal"] for x in r),
+            },
+        }
+        for m in M.MODELS:
+            res[m] = {
+                "first_crossing": mean(model_first_rate(x["pred"][m], x["objs"], crossing) for x in r),
+                "first_nearest": mean(model_first_rate(x["pred"][m], x["objs"], lambda o, x=x: o["id"] == nearest_id(x)) for x in r),
+                "first_cued_side": mean(model_first_rate(x["pred"][m], x["objs"], lambda o, x=x: o["side"] == x["cue"]) for x in r),
+                "accuracy": mean(x["pred"][m]["accuracy"] for x in r),
+                "n_checks": mean(x["pred"][m]["n_checks"] for x in r),
+            }
+        out[name] = res
+        return res
+
+    block("all", lambda x: True)
+    block("closest_cannot_change", lambda x: x["type"] in DECOY_TYPES)
+    block("closest_is_informative", lambda x: x["type"] not in DECOY_TYPES)
+    for ty in TYPES:
+        block("type_" + ty, lambda x, ty=ty: x["type"] == ty)
+
+    # per participant: mean probability the model gives to the participant's own first check
+    # (task_directed and nearest put all their probability on one object unless there is a tie; uniform gives 1/6)
+    per = {}
+    for s in sessions:
+        r = [x for x in rows if x["sid"] == s["sid"]]
+        d = [x for x in r if x["type"] in DECOY_TYPES]
+        settled = [x for x in r if x["settled_at"] is not None]
+        per[s["sid"]] = {
+            "group": s["group"], "touch": s.get("coarsePointer", False), "uncued_rate": s["uncued_rate"],
+            "accuracy": mean(x["correct"] for x in r), "n_checks": mean(x["n_checks"] for x in r),
+            "first_crossing": mean(x["first_crossing"] for x in r),
+            "decoy_trials_first_nearest": mean(x["first_nearest"] for x in d),
+            "critical_first_nearest": mean(x["first_nearest"] for x in r if x["type"] == "critical"),
+            "critical2_first_nearest": mean(x["first_nearest"] for x in r if x["type"] == "critical2"),
+            "agree": {m: mean(x["pred"][m]["first"].get(x["first"]["id"], 0.0) if x["first"] else float(not x["pred"][m]["first"]) for x in r) for m in M.MODELS},
+            "agree_decoy_trials": {m: mean(x["pred"][m]["first"].get(x["first"]["id"], 0.0) if x["first"] else float(not x["pred"][m]["first"]) for x in d) for m in M.MODELS},
+            "stopped_when_settled": mean(x["settled_at"] == len(x["seq"]) for x in settled),
+            "n_settled": len(settled),
+            "answered_unsettled_with_checks_left": sum(1 for x in r if x["settled_at"] is None and len(x["seq"]) < M.MAX_CHECKS),
+            "strategy": s.get("strategy", ""),
+        }
+    out["participants"] = per
+
+    # cue effect on the same layout: does the side of the first check follow the cue?
+    side = defaultdict(lambda: defaultdict(list))
+    for x in rows:
+        if x["first"]:
+            side[x["layout"]][x["cue"]].append(x["first"]["side"] == "L")
+    both = {k: v for k, v in side.items() if "L" in v and "R" in v}
+    out["cue_effect"] = {
+        "layouts_seen_under_both_cues": len(both),
+        "first_check_on_left_when_left_cued": mean(mean(v["L"]) for v in both.values()),
+        "first_check_on_left_when_right_cued": mean(mean(v["R"]) for v in both.values()),
+        "observations_per_item": {"min": min(len(v) for k in side.values() for v in k.values()), "max": max(len(v) for k in side.values() for v in k.values())},
+    }
+    return out
+
+
+def experiment2(sessions):
+    cache, rows = {}, []
+    for s in sessions:
+        for t in s["trials"]:
+            a = analyse_trial(t, cache)
+            X = [o for o in a["objs"] if crossing(o)]
+            top_p, big_u = max(X, key=lambda o: o["p"]), max(X, key=lambda o: o["u"])
+            f = a["first"]
+            rows.append({"sid": s["sid"], "correct": t["correct"], "n_checks": t["nChecks"], "k": len(X),
+                         "first_nearest": bool(f and f["id"] == a["nearest"]["id"]), "first_top_p": bool(f and f["id"] == top_p["id"]),
+                         "first_biggest": bool(f and f["id"] == big_u["id"]), "first_crossing": a["first_crossing"],
+                         "top_p_is_biggest": top_p["id"] == big_u["id"], "ideal": a["ideal"],
+                         "pred": a["pred"], "objs": a["objs"], "top_p": top_p["id"], "nearest": a["nearest"]["id"]})
+    if not rows:
+        return {"n_participants": 0}
+    res = {"n_participants": len(sessions), "n_trials": len(rows),
+           "human": {k: mean(x[k] for x in rows) for k in ("first_nearest", "first_top_p", "first_biggest", "first_crossing", "correct", "n_checks", "ideal")},
+           "trials_where_top_p_is_not_biggest": {"n": sum(not x["top_p_is_biggest"] for x in rows),
+                                                 "first_top_p": mean(x["first_top_p"] for x in rows if not x["top_p_is_biggest"]),
+                                                 "first_biggest": mean(x["first_biggest"] for x in rows if not x["top_p_is_biggest"])}}
+    for m in M.MODELS:
+        res[m] = {"first_nearest": mean(x["pred"][m]["first"].get(x["nearest"], 0.0) for x in rows),
+                  "first_top_p": mean(x["pred"][m]["first"].get(x["top_p"], 0.0) for x in rows),
+                  "accuracy": mean(x["pred"][m]["accuracy"] for x in rows)}
+    res["participants"] = {s["sid"]: {k: mean(x[k] for x in rows if x["sid"] == s["sid"]) for k in ("first_nearest", "first_top_p", "first_biggest", "correct", "n_checks")} | {"strategy": s.get("strategy", "")} for s in sessions}
+    return res
+
+
+def pct(v):
+    return "  -  " if v != v else "%4.0f%%" % (100 * v)
+
+
+def report(r1, r2, dropped):
+    print("EXPERIMENT 1: %d participants, %d trials" % (r1["n_participants"], r1["n_trials"]))
+    for s, why in dropped:
+        print("  dropped %s (exp %s): %s" % (s["sid"], s.get("exp", 1), why))
+    for name, label in (("all", "all trials"), ("closest_cannot_change", "closest object cannot change the answer"), ("closest_is_informative", "closest object is informative")):
+        b = r1[name]
+        print("\n%s (%d trials)" % (label, b["n_trials"]))
+        print("  %-15s %10s %10s %10s %9s %8s" % ("", "1st cross", "1st near", "1st cued", "accuracy", "checks"))
+        for who in ("human",) + M.MODELS:
+            x = b[who]
+            print("  %-15s %10s %10s %10s %9s %8.2f" % (who, pct(x["first_crossing"]), pct(x["first_nearest"]), pct(x["first_cued_side"]), pct(x["accuracy"]), x["n_checks"]))
+        print("  ideal response given participants' own checks: %s" % pct(b["human"]["accuracy_ideal_given_own_checks"]))
+    print("\nper participant (mean probability each model gives to the participant's first check; decoy = trials where closest cannot change the answer)")
+    print("  %-9s %3s %5s %6s | %-17s | %-17s | %9s %9s | %s" % ("sid", "grp", "acc", "uncued", "all: TD near unif", "decoy: TD near unif", "crit near", "crit2 near", "stopped when settled"))
+    for sid, p in r1["participants"].items():
+        a, d = p["agree"], p["agree_decoy_trials"]
+        print("  %-9s %3s %5s %6s | %5s %5s %5s | %5s %5s %5s | %9s %9s | %s of %d; unsettled+checks left: %d" % (
+            sid, p["group"], pct(p["accuracy"]), pct(p["uncued_rate"]), pct(a["task_directed"]), pct(a["nearest"]), pct(a["uniform"]),
+            pct(d["task_directed"]), pct(d["nearest"]), pct(d["uniform"]), pct(p["critical_first_nearest"]), pct(p["critical2_first_nearest"]),
+            pct(p["stopped_when_settled"]), p["n_settled"], p["answered_unsettled_with_checks_left"]))
+    c = r1["cue_effect"]
+    print("\ncue effect on layouts seen under both cues (%d layouts; %d-%d people per layout x cue):" % (c["layouts_seen_under_both_cues"], c["observations_per_item"]["min"], c["observations_per_item"]["max"]))
+    print("  first check on the LEFT side: %s when left is cued, %s when right is cued" % (pct(c["first_check_on_left_when_left_cued"]), pct(c["first_check_on_left_when_right_cued"])))
+    print("\nEXPERIMENT 2: %d participants" % r2["n_participants"])
+    if r2["n_participants"]:
+        h = r2["human"]
+        print("  human  first check: nearest %s, most likely to collide %s, biggest region %s | accuracy %s (ideal given own checks %s)" % (pct(h["first_nearest"]), pct(h["first_top_p"]), pct(h["first_biggest"]), pct(h["correct"]), pct(h["ideal"])))
+        t = r2["trials_where_top_p_is_not_biggest"]
+        print("  on the %d trials where the most likely object is not the biggest: most likely %s, biggest %s" % (t["n"], pct(t["first_top_p"]), pct(t["first_biggest"])))
+        for m in M.MODELS:
+            print("  %-14s first check: nearest %s, most likely %s | accuracy %s" % (m, pct(r2[m]["first_nearest"]), pct(r2[m]["first_top_p"]), pct(r2[m]["accuracy"])))
+
+
+def strip(o):
+    if isinstance(o, dict):
+        return {str(k): strip(v) for k, v in o.items()}
+    if isinstance(o, float) and o != o:
+        return None
+    return o
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("responses")
+    ap.add_argument("--exclude-sid", nargs="*", default=[])
+    ap.add_argument("--max-uncued", type=float, default=None)
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "results.json"))
+    a = ap.parse_args()
+    kept, dropped = load(a.responses, a.exclude_sid, a.max_uncued)
+    r1 = experiment1([s for s in kept if s.get("exp", 1) != 2])
+    r2 = experiment2([s for s in kept if s.get("exp", 1) == 2])
+    report(r1, r2, dropped)
+    json.dump(strip({"experiment1": r1, "experiment2": r2, "dropped": [[s["sid"], w] for s, w in dropped]}), open(a.out, "w"), indent=1)

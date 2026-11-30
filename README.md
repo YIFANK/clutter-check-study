@@ -45,3 +45,13 @@ Same page, served at `/exp2/` (the page sets `STUDY_EXP = 2`; on the artifact th
 - Every layout follows one pattern (`farP`): the nearest crossing object has a small region that barely reaches the boundary (collision probability 0.06 to 0.15), and a farther object with a big region is the most likely to collide (0.20 to 0.26). The generator can also make `nearP` layouts, where the nearest object is the most likely to collide.
 - True centers are drawn fresh for every participant, independent and uniform in each region, and are stored with the trial (`tx`, `ty`). They are redrawn only if two object bodies would overlap (under 6% of draws in every layout).
 - Rows from this experiment have `E2` in the sheet's group column and `"exp": 2` in the JSON.
+
+## Analysis
+
+```
+python3 backend/load_responses.py data/responses.csv > data/responses.json   # sheet exported as CSV
+python3 analysis/analyze.py data/responses.json        # tables + analysis/results.json
+python3 analysis/figures.py                            # analysis/fig1_*.png, fig2_*.png
+```
+
+`analysis/models.py` holds the three models (task-directed, nearest-first, uniform). `analyze.py` takes `--exclude-sid PREFIX` and `--max-uncued FRACTION` to drop participants. Response data and results are not kept in this repository.
