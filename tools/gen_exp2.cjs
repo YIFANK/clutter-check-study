@@ -13,6 +13,7 @@ function pCollide(d, u) {
   const c = .5 * Math.sqrt((-d + u + B) * (d + u - B) * (d - u + B) * (d + u + B));
   return (a + b - c) / (Math.PI * u * u);
 }
+const PGAP = +process.env.PGAP || 0.1; // smallest allowed gap between the two highest collision probabilities
 const top = (arr, key, sign, gap) => { const s = arr.slice().sort((a, b) => sign * (a[key] - b[key])); return Math.abs(s[0][key] - s[1][key]) >= gap ? s[0] : null; };
 const r3 = v => Math.round(v * 1000) / 1000;
 function sampleTruth(objects, rnd) {
@@ -36,7 +37,7 @@ function layout(id, seed, k, pattern) {
       const N = top(X, 'd', 1, 0.25), Ub = top(X, 'u', -1, 0.2), P = top(X, 'p', -1, 0.1);
       if (!N || !Ub || !P || N !== P || Ub === P || pAny < 0.45 || pAny > 0.8) continue;
     } else {
-      const N = top(X, 'd', 1, 0.2), P = top(X, 'p', -1, 0.08);
+      const N = top(X, 'd', 1, 0.2), P = top(X, 'p', -1, PGAP);
       if (!N || !P || N === P || pAny < 0.3 || pAny > 0.8) continue;
     }
     const objs = X.slice();
@@ -66,11 +67,13 @@ function layout(id, seed, k, pattern) {
   }
   throw new Error('layout generation failed: ' + id);
 }
-const PLAN = [[3, 'nearP'], [3, 'nearP'], [3, 'farP'], [3, 'farP'], [4, 'nearP'], [4, 'nearP'], [4, 'farP'], [4, 'farP']];
+// every main layout is 'farP': the nearest crossing object has a small region that barely reaches the boundary,
+// and a farther object with a big region is more likely to collide
+const PLAN = [[3, 'farP'], [3, 'farP'], [3, 'farP'], [3, 'farP'], [4, 'farP'], [4, 'farP'], [4, 'farP'], [4, 'farP']];
 const main = PLAN.map(([k, pat], i) => layout('x' + i, 26600 + i * 7919, k, pat));
 // practice layouts carry fixed true centers so that everyone gets the same feedback
 // (one that collides and one that fits: the first sampled truth with that outcome is kept)
-const practice = [[3, 'nearP', 5101, true], [4, 'farP', 5202, false]].map(([k, pat, seed, want], i) => {
+const practice = [[3, 'farP', 5101, true], [4, 'farP', 5202, false]].map(([k, pat, seed, want], i) => {
   const L = layout('q' + i, seed, k, pat), rnd = mulberry32(seed + 1);
   for (;;) {
     const T = sampleTruth(L.objects, rnd);
