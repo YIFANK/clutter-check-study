@@ -42,6 +42,10 @@ write("exp1_participants", ["Participant", "Group", "Touch", "Accuracy (%)", "Ch
                             "TD: all (%)", "Overlap: all (%)", "Nearest: all (%)", "TD: decoy trials (%)", "Overlap: decoy trials (%)", "Nearest: decoy trials (%)", "Stopped when settled (%)"], rows,
       "Experiment 1 per participant. Model columns: mean probability the model gives to the participant's first check.")
 
+rows = [[sid[:4], p["fit"]["category"].replace("+", " / "), "%.1f" % p["fit"]["margin"]] + ["%.1f" % p["fit"]["models"][k]["bic"] for k, _ in NAMES[1:]] for sid, p in R1["participants"].items()]
+write("exp1_best_model", ["Participant", "Best model", "BIC gap to runner-up"] + ["BIC: " + lab for _, lab in NAMES[1:]], rows,
+      "Experiment 1: best-fitting model per participant (lapse-rate likelihood on first checks; models within 2 BIC points are tied)")
+
 c = R1["cue_effect"]
 write("exp1_cue_effect", ["", "First check on the left side (%)"], [["Left site cued", pct(c["first_check_on_left_when_left_cued"])], ["Right site cued", pct(c["first_check_on_left_when_right_cued"])]],
       "Experiment 1 cue effect over %d layouts seen under both cues" % c["layouts_seen_under_both_cues"])

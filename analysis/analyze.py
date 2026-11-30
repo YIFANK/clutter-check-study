@@ -9,6 +9,7 @@ Usage:
 """
 import argparse
 import json
+import math
 import os
 import random
 import sys
@@ -41,6 +42,41 @@ def load(path, exclude, max_uncued):
             why = "uncued-side checks %.0f%%" % (100 * s["uncued_rate"])
         (dropped if why else keep).append((s, why))
     return [s for s, _ in keep], dropped
+
+
+def fit_models(trials):
+    """Which model best describes one participant's first checks.
+
+    Each model is given a lapse rate eps: on a fraction eps of trials the first check is a random one of the six objects.
+        P(check object i) = (1 - eps) * P_model(i) + eps / 6
+    eps is fit by maximum likelihood (grid search) separately for each model. The uniform model has no free parameter.
+    Models are compared with BIC = k ln(n) - 2 ln(L); the smallest BIC wins. `margin` is the BIC gap to the runner-up
+    (a gap under 2 means the two models are not really separable for this participant).
+    `trials` is a list of (probability each model gives to the object actually checked first), one dict per trial.
+    """
+    n = len(trials)
+    out = {}
+    for m in M.MODELS:
+        if m == "uniform":
+            out[m] = {"loglik": sum(math.log(t[m]) for t in trials), "eps": None, "k": 0}
+            continue
+        best = max(((sum(math.log((1 - e) * t[m] + e * t["uniform"]) for t in trials), e) for e in [i / 200 for i in range(1, 200)]), key=lambda x: x[0])
+        out[m] = {"loglik": best[0], "eps": best[1], "k": 1}
+    for m in out:
+        out[m]["bic"] = out[m]["k"] * math.log(n) - 2 * out[m]["loglik"]
+    order = sorted(out, key=lambda m: out[m]["bic"])
+    margin = out[order[1]]["bic"] - out[order[0]]["bic"]
+    # models within 2 BIC points of the best one are counted as tied with it
+    tied = [m for m in M.MODELS if out[m]["bic"] - out[order[0]]["bic"] < 2]
+    return {"best": order[0], "runner_up": order[1], "margin": margin, "category": "+".join(tied), "n_trials": n, "models": out}
+
+
+def count_categories(fits):
+    """Number of participants per best-fitting model; tied models form their own category, e.g. 'task_directed+overlap_area'."""
+    counts = {m: 0 for m in M.MODELS}
+    for f in fits:
+        counts[f["category"]] = counts.get(f["category"], 0) + 1
+    return counts
 
 
 def crossing(o):
@@ -141,12 +177,14 @@ def experiment1(sessions):
             # plain counts on the trials where the closest object cannot change the answer
             "decoy_first_counts": {"could_collide": sum(x["first_crossing"] for x in d), "nearest": sum(x["first_nearest"] and not x["first_crossing"] for x in d),
                                    "other": sum(not x["first_crossing"] and not x["first_nearest"] for x in d), "n": len(d)},
+            "fit": fit_models([{m: (x["pred"][m]["first"].get(x["first"]["id"], 0.0) if m != "uniform" else 1.0 / len(x["objs"])) for m in M.MODELS} for x in r if x["first"]]),
             "stopped_when_settled": mean(x["settled_at"] == len(x["seq"]) for x in settled),
             "n_settled": len(settled),
             "answered_unsettled_with_checks_left": sum(1 for x in r if x["settled_at"] is None and len(x["seq"]) < M.MAX_CHECKS),
             "strategy": s.get("strategy", ""),
         }
     out["participants"] = per
+    out["best_model_counts"] = count_categories(p["fit"] for p in per.values())
 
     # cue effect on the same layout: does the side of the first check follow the cue?
     side = defaultdict(lambda: defaultdict(list))
@@ -194,6 +232,9 @@ def experiment2(sessions):
                   "first_top_p": mean(x["pred"][m]["first"].get(x["top_p"], 0.0) for x in rows),
                   "accuracy": mean(x["pred"][m]["accuracy"] for x in rows),
                   "agree": mean(x["pred"][m]["first"].get(x["first_id"], 0.0) for x in rows if x["first_id"] is not None)}
+    fits = {s["sid"]: fit_models([{m: (x["pred"][m]["first"].get(x["first_id"], 0.0) if m != "uniform" else 1.0 / len(x["objs"])) for m in M.MODELS} for x in rows if x["sid"] == s["sid"] and x["first_id"] is not None]) for s in sessions}
+    res["fits"] = fits
+    res["best_model_counts"] = count_categories(fits.values())
     res["participants"] = {s["sid"]: {k: mean(x[k] for x in rows if x["sid"] == s["sid"]) for k in ("first_nearest", "first_top_p", "first_top_area", "first_biggest", "correct", "n_checks")} | {"strategy": s.get("strategy", "")} for s in sessions}
     return res
 
@@ -222,6 +263,11 @@ def report(r1, r2, dropped):
             sid, p["group"], pct(p["accuracy"]), pct(p["uncued_rate"]), pct(a["task_directed"]), pct(a["overlap_area"]), pct(a["nearest"]), pct(a["uniform"]),
             pct(d["task_directed"]), pct(d["overlap_area"]), pct(d["nearest"]), pct(d["uniform"]), pct(p["critical_first_nearest"]), pct(p["critical2_first_nearest"]),
             pct(p["stopped_when_settled"]), p["n_settled"], p["answered_unsettled_with_checks_left"]))
+    print("\nbest-fitting model per participant (lapse-rate likelihood on first checks, compared by BIC)")
+    for sid, p in r1["participants"].items():
+        f = p["fit"]
+        print("  %-9s %-28s (BIC gap to %s: %.1f)  " % (sid, f["category"], f["runner_up"], f["margin"]) + "  ".join("%s %.1f" % (m[:4], f["models"][m]["bic"]) for m in M.MODELS))
+    print("  counts: " + ", ".join("%s %d" % kv for kv in r1["best_model_counts"].items()))
     c = r1["cue_effect"]
     print("\ncue effect on layouts seen under both cues (%d layouts; %d-%d people per layout x cue):" % (c["layouts_seen_under_both_cues"], c["observations_per_item"]["min"], c["observations_per_item"]["max"]))
     print("  first check on the LEFT side: %s when left is cued, %s when right is cued" % (pct(c["first_check_on_left_when_left_cued"]), pct(c["first_check_on_left_when_right_cued"])))
@@ -233,6 +279,9 @@ def report(r1, r2, dropped):
             print("  where %s pick different objects (%d trials, %d layouts): most likely %s, largest overlap %s, biggest region %s" % (name.replace("_", " "), d["n_trials"], d["n_layouts"], pct(d["first_top_p"]), pct(d["first_top_area"]), pct(d["first_biggest"])))
         for sid, q in r2["participants"].items():
             print("  %-9s most likely %s, largest overlap %s, biggest %s, nearest %s | accuracy %s | %s" % (sid, pct(q["first_top_p"]), pct(q["first_top_area"]), pct(q["first_biggest"]), pct(q["first_nearest"]), pct(q["correct"]), q["strategy"][:60]))
+        for sid, f in r2["fits"].items():
+            print("  %-9s %s" % (sid, f["category"]))
+        print("  counts: " + ", ".join("%s %d" % kv for kv in r2["best_model_counts"].items()))
         for m in M.MODELS:
             print("  %-14s first check: nearest %s, most likely %s | accuracy %s | mean probability given to people's first check %s" % (m, pct(r2[m]["first_nearest"]), pct(r2[m]["first_top_p"]), pct(r2[m]["accuracy"]), pct(r2[m]["agree"])))
 

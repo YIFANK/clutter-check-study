@@ -49,33 +49,36 @@ for key, title, fname in (("first_crossing", "First check is an object that coul
     fig.savefig(os.path.join(HERE, fname), dpi=200)
     plt.close(fig)
 
-# per participant: what the first check was on the trials where the closest object cannot change the answer
-P = sorted(R["participants"].items(), key=lambda kv: (-kv[1]["decoy_first_counts"]["could_collide"], kv[1]["decoy_first_counts"]["other"]))
-CATS = [("could_collide", "An object that could collide", "#2a78d6"), ("nearest", "The nearest object (cannot collide)", "#eb6834"), ("other", "Something else", "#b5b4ae")]
-fig, ax = plt.subplots(figsize=(7.2, 0.36 * len(P) + 1.7))
-for i, (sid, p) in enumerate(P):
-    y, left, c = len(P) - 1 - i, 0, p["decoy_first_counts"]
-    for key, label, col in CATS:
-        if c[key]:
-            ax.barh(y, c[key], 0.68, left=left, color=col, edgecolor="white", linewidth=1.2)
-            ax.text(left + c[key] / 2, y, str(c[key]), ha="center", va="center", fontsize=8, color="white" if key != "other" else INK)
-        left += c[key]
-for key, label, col in CATS:  # legend entries
-    ax.barh(-5, 0, color=col, label=label)
-n_decoy = P[0][1]["decoy_first_counts"]["n"]
-ax.set_ylim(-0.6, len(P) - 0.4)
-ax.set_yticks(range(len(P)))
-ax.set_yticklabels([sid[:4] for sid, _ in P][::-1], fontfamily="DejaVu Sans Mono")
-ax.set_xlim(0, n_decoy)
-ax.set_xticks(range(0, n_decoy + 1, 3))
-ax.set_xlabel("number of trials (of %d per participant)" % n_decoy)
-ax.set_title("First check when the closest object cannot change the answer", loc="left", fontsize=10, fontweight="bold")
-for sp in ("top", "right", "left"):
-    ax.spines[sp].set_visible(False)
-ax.tick_params(length=0)
-ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(-0.02, -0.22), handlelength=1, columnspacing=1.2, fontsize=8)
-fig.tight_layout()
-fig.savefig(os.path.join(HERE, "fig_participants.png"), dpi=200)
+# how many participants each model fits best (see fit_models in analyze.py for the rule)
+LABEL = {m: l for m, l, _ in WHO}
+COLOR = {m: c for m, _, c in WHO}
+
+
+def best_model_figure(counts, n, title, fname):
+    cats = [m for m, _, _ in WHO[1:]] + sorted(k for k in counts if "+" in k)
+    # put a tie between two models right after the first of them
+    cats = sorted(cats, key=lambda k: ([m for m, _, _ in WHO].index(k.split("+")[0]), "+" in k))
+    cats = [k for k in cats if "+" not in k or counts.get(k, 0) > 0]
+    fig, ax = plt.subplots(figsize=(1.25 * len(cats) + 1.6, 3.9))
+    for x, k in enumerate(cats):
+        v = counts.get(k, 0)
+        ax.bar(x, v, 0.62, color=COLOR.get(k, "#8a8983"), linewidth=0)
+        ax.text(x, v + 0.12, str(v), ha="center", va="bottom", fontsize=9, color=INK)
+    names = [LABEL[k].replace(" ", "\n").replace("-", "-\n") if k in LABEL else "Tied:\n" + " /\n".join(LABEL[m].lower() for m in k.split("+")) for k in cats]
+    ax.set_xticks(range(len(cats)))
+    ax.set_xticklabels(names)
+    ax.set_ylim(0, max(counts.values()) + 1.2)
+    ax.set_yticks(range(0, max(counts.values()) + 2, 1 if n <= 12 else 2))
+    ax.set_ylabel("number of participants (of %d)" % n)
+    ax.set_title(title, loc="left", fontsize=10, fontweight="bold")
+    style(ax)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, fname), dpi=200)
+    plt.close(fig)
+
+
+best_model_figure(R["best_model_counts"], R["n_participants"], "Experiment 1: best-fitting model per participant", "fig_best_model.png")
+fig = plt.figure()
 plt.close(fig)
 
 # Experiment 2: one figure per measure
@@ -102,6 +105,7 @@ if R2.get("n_participants"):
               "Experiment 2: first check is the object most likely to collide", "fig_exp2_first_most_likely.png")
     exp2_bars({"human": 100 * h["first_nearest"], **{m: 100 * R2[m]["first_nearest"] for m, _, _ in WHO[1:]}},
               "Experiment 2: first check is the nearest object", "fig_exp2_first_nearest.png")
+    best_model_figure(R2["best_model_counts"], R2["n_participants"], "Experiment 2: best-fitting model per participant", "fig_exp2_best_model.png")
     exp2_bars({"human": 100 * h["correct"], **{m: 100 * R2[m]["accuracy"] for m, _, _ in WHO[1:]}},
               "Experiment 2: fits / collides answer is correct", "fig_exp2_accuracy.png")
-print("wrote fig_first_check.png, fig_accuracy.png, fig_participants.png and the fig_exp2_*.png files")
+print("wrote fig_first_check.png, fig_accuracy.png, fig_best_model.png and the fig_exp2_*.png files")
