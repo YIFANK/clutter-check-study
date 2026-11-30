@@ -49,28 +49,31 @@ for key, title, fname in (("first_crossing", "First check is an object that coul
     fig.savefig(os.path.join(HERE, fname), dpi=200)
     plt.close(fig)
 
-# per participant, on the trials where the closest object cannot change the answer
-P = sorted(R["participants"].items(), key=lambda kv: -kv[1]["agree_decoy_trials"]["task_directed"])
-fig, ax = plt.subplots(figsize=(7.2, 0.56 * len(P) + 1.5))
-h = 0.25
+# per participant: what the first check was on the trials where the closest object cannot change the answer
+P = sorted(R["participants"].items(), key=lambda kv: (-kv[1]["decoy_first_counts"]["could_collide"], kv[1]["decoy_first_counts"]["other"]))
+CATS = [("could_collide", "An object that could collide", "#2a78d6"), ("nearest", "The nearest object (cannot collide)", "#eb6834"), ("other", "Something else", "#b5b4ae")]
+fig, ax = plt.subplots(figsize=(7.2, 0.36 * len(P) + 1.7))
 for i, (sid, p) in enumerate(P):
-    y = len(P) - 1 - i
-    for k, (m, label, col) in enumerate(WHO[1:4]):
-        v = 100 * p["agree_decoy_trials"][m]
-        ax.barh(y + (1 - k) * (h + 0.03), v, h, color=col, linewidth=0, label=label if i == 0 else None)
-        ax.text(v + 1.5, y + (1 - k) * (h + 0.03), "%.0f" % v, va="center", fontsize=7.5, color=INK)
+    y, left, c = len(P) - 1 - i, 0, p["decoy_first_counts"]
+    for key, label, col in CATS:
+        if c[key]:
+            ax.barh(y, c[key], 0.68, left=left, color=col, edgecolor="white", linewidth=1.2)
+            ax.text(left + c[key] / 2, y, str(c[key]), ha="center", va="center", fontsize=8, color="white" if key != "other" else INK)
+        left += c[key]
+for key, label, col in CATS:  # legend entries
+    ax.barh(-5, 0, color=col, label=label)
+n_decoy = P[0][1]["decoy_first_counts"]["n"]
+ax.set_ylim(-0.6, len(P) - 0.4)
 ax.set_yticks(range(len(P)))
 ax.set_yticklabels([sid[:4] for sid, _ in P][::-1], fontfamily="DejaVu Sans Mono")
-ax.set_xlim(0, 108)
-ax.set_xticks([0, 25, 50, 75, 100])
-ax.set_xlabel("mean probability the model gives to the participant's first check (%)")
-ax.set_title("Each participant, trials where the closest object cannot change the answer", loc="left", fontsize=10, fontweight="bold")
-for s in ("top", "right", "left"):
-    ax.spines[s].set_visible(False)
-ax.xaxis.grid(True, color=GRID, linewidth=0.8)
-ax.set_axisbelow(True)
+ax.set_xlim(0, n_decoy)
+ax.set_xticks(range(0, n_decoy + 1, 3))
+ax.set_xlabel("number of trials (of %d per participant)" % n_decoy)
+ax.set_title("First check when the closest object cannot change the answer", loc="left", fontsize=10, fontweight="bold")
+for sp in ("top", "right", "left"):
+    ax.spines[sp].set_visible(False)
 ax.tick_params(length=0)
-ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.16), handlelength=1)
+ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(-0.02, -0.22), handlelength=1, columnspacing=1.2, fontsize=8)
 fig.tight_layout()
 fig.savefig(os.path.join(HERE, "fig_participants.png"), dpi=200)
 plt.close(fig)

@@ -138,6 +138,9 @@ def experiment1(sessions):
             "critical2_first_nearest": mean(x["first_nearest"] for x in r if x["type"] == "critical2"),
             "agree": {m: mean(x["pred"][m]["first"].get(x["first"]["id"], 0.0) if x["first"] else float(not x["pred"][m]["first"]) for x in r) for m in M.MODELS},
             "agree_decoy_trials": {m: mean(x["pred"][m]["first"].get(x["first"]["id"], 0.0) if x["first"] else float(not x["pred"][m]["first"]) for x in d) for m in M.MODELS},
+            # plain counts on the trials where the closest object cannot change the answer
+            "decoy_first_counts": {"could_collide": sum(x["first_crossing"] for x in d), "nearest": sum(x["first_nearest"] and not x["first_crossing"] for x in d),
+                                   "other": sum(not x["first_crossing"] and not x["first_nearest"] for x in d), "n": len(d)},
             "stopped_when_settled": mean(x["settled_at"] == len(x["seq"]) for x in settled),
             "n_settled": len(settled),
             "answered_unsettled_with_checks_left": sum(1 for x in r if x["settled_at"] is None and len(x["seq"]) < M.MAX_CHECKS),
