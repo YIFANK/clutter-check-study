@@ -34,3 +34,14 @@ Add `#a` or `#b` to the study link to fix the counterbalancing group; without it
 
 True centers are sampled uniformly inside each region conditional on the designed outcome, so outcomes are
 balanced rather than drawn from the uniform prior.
+
+## Experiment 2
+
+Same page, served at `/exp2/` (the page sets `STUDY_EXP = 2`; on the artifact the link ends in `#exp2`).
+
+- One placement site in the middle of the table, six objects, two checks.
+- 8 trials per participant after 2 practice trials. 3 or 4 objects have an uncertainty region that crosses the collision boundary, so two checks cannot settle every trial.
+- Layouts are fixed and come from `node tools/gen_exp2.cjs`, which writes `tools/exp2_layouts.json` (pasted into `index.html` as `E2`) and prints, per layout, each crossing object's distance, region radius and collision probability.
+- Two layout patterns: `nearP` (the nearest crossing object is also the most likely to collide, a different one has the biggest region) and `farP` (the nearest crossing object is not the most likely to collide).
+- True centers are drawn fresh for every participant, independent and uniform in each region, and are stored with the trial (`tx`, `ty`). They are redrawn only if two object bodies would overlap (under 6% of draws in every layout).
+- Rows from this experiment have `E2` in the sheet's group column and `"exp": 2` in the JSON.

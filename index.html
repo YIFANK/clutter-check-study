@@ -76,7 +76,7 @@ textarea { font: inherit; font-family: var(--font-mono); font-size: .8rem; width
 
 <main>
   <section id="s-intro">
-    <span class="eyebrow">MIT 9.66 class project · about 6 minutes</span>
+    <span class="eyebrow" id="intro-eyebrow">MIT 9.66 class project · about 6 minutes</span>
     <h1>What needs checking before we act?</h1>
     <p>You will see a table with six objects on it and decide whether a new disk fits at a marked spot. The objects' positions are only roughly known, and you can check up to two of them before you answer.</p>
     <p class="muted small">Taking part is voluntary and you can stop at any time. The study records which objects you check, your answers and their timing. It does not ask for your name or any other personal details. A mouse or trackpad on a laptop works best.</p>
@@ -113,7 +113,7 @@ textarea { font: inherit; font-family: var(--font-mono); font-size: .8rem; width
 
   <section id="s-ready" hidden>
     <span class="eyebrow">Practice done</span>
-    <h2>24 trials, no feedback</h2>
+    <h2 id="ready-title">24 trials, no feedback</h2>
     <p>From here on you will not see whether your answer was right. Take the checks you think you need, then answer. Try to answer as accurately as you can. There is no time limit.</p>
     <div class="row"><button class="btn" id="b-main">Start</button></div>
   </section>
@@ -139,7 +139,10 @@ textarea { font: inherit; font-family: var(--font-mono); font-size: .8rem; width
 <script id="gen">
 /* ---------- Stimulus generator (deterministic; units: collision boundary = 2.0) ---------- */
 const W = 20, H = 12, BOUND = 2.0, R_OBJ = 1.0;
-const SITES = { L: { x: 5.5, y: 6 }, R: { x: 14.5, y: 6 } };
+// Experiment 2 (one site, more candidate objects than checks) runs when the page sets STUDY_EXP = 2 or the link ends in #exp2.
+const EXP = (window.STUDY_EXP === 2 || /exp2/i.test(location.hash || '')) ? 2 : 1;
+const SITES = { L: { x: 5.5, y: 6 }, R: { x: 14.5, y: 6 }, C: { x: 10, y: 6 } };
+const SITE_KEYS = EXP === 2 ? ['C'] : ['L', 'R'];
 const TYPES = ['critical', 'congruent', 'critical2', 'congruent2'];
 // D = near decoy that cannot collide, I/In/I2 = region crosses the boundary, F = far filler
 const ROLES = { critical: ['D', 'I', 'F'], congruent: ['In', 'F', 'F'], critical2: ['D', 'I', 'I2'], congruent2: ['In', 'I2', 'F'] };
@@ -219,6 +222,21 @@ function buildPractice() {
 }
 // Counterbalancing: group 0 gets the left cue on even layouts, group 1 on odd ones.
 function cueFor(i, group) { return (i + group) % 2 === 0 ? 'L' : 'R'; }
+
+/* ---------- Experiment 2 stimuli (made by tools/gen_exp2.cjs; p = chance that the object's center is inside the boundary) ---------- */
+const E2 = {"site":{"x":10,"y":6},"main":[{"id":"x0","k":3,"pattern":"nearP","pAny":0.516,"objects":[{"id":0,"side":"C","role":"X","u":1.042,"ex":8.93,"ey":3.662,"d":2.571,"p":0.142},{"id":1,"side":"C","role":"X","u":0.976,"ex":12.174,"ey":6.077,"d":2.175,"p":0.34},{"id":2,"side":"C","role":"F","u":1.063,"ex":4.766,"ey":5.189,"d":5.297,"p":0},{"id":3,"side":"C","role":"F","u":1.136,"ex":13.69,"ey":2.222,"d":5.281,"p":0},{"id":4,"side":"C","role":"F","u":0.767,"ex":12.738,"ey":10.407,"d":5.188,"p":0},{"id":5,"side":"C","role":"X","u":1.334,"ex":8.225,"ey":8.042,"d":2.706,"p":0.145}]},{"id":"x1","k":3,"pattern":"nearP","pAny":0.78,"objects":[{"id":0,"side":"C","role":"F","u":0.824,"ex":7.934,"ey":3.036,"d":3.613,"p":0},{"id":1,"side":"C","role":"X","u":1.544,"ex":7.031,"ey":6.998,"d":3.132,"p":0.061},{"id":2,"side":"C","role":"F","u":0.77,"ex":14.105,"ey":5.64,"d":4.121,"p":0},{"id":3,"side":"C","role":"X","u":0.719,"ex":11.15,"ey":4.08,"d":2.238,"p":0.264},{"id":4,"side":"C","role":"F","u":1.228,"ex":14.293,"ey":9.422,"d":5.49,"p":0},{"id":5,"side":"C","role":"X","u":0.781,"ex":11.251,"ey":7.187,"d":1.725,"p":0.682}]},{"id":"x2","k":3,"pattern":"farP","pAny":0.339,"objects":[{"id":0,"side":"C","role":"F","u":0.66,"ex":8.232,"ey":2.87,"d":3.594,"p":0},{"id":1,"side":"C","role":"X","u":1.167,"ex":9.259,"ey":8.732,"d":2.831,"p":0.072},{"id":2,"side":"C","role":"F","u":0.929,"ex":5.029,"ey":7.919,"d":5.328,"p":0},{"id":3,"side":"C","role":"F","u":0.731,"ex":12.76,"ey":8.402,"d":3.659,"p":0},{"id":4,"side":"C","role":"X","u":0.401,"ex":7.775,"ey":5.532,"d":2.274,"p":0.095},{"id":5,"side":"C","role":"X","u":1.671,"ex":11.959,"ey":4.273,"d":2.612,"p":0.213}]},{"id":"x3","k":3,"pattern":"farP","pAny":0.396,"objects":[{"id":0,"side":"C","role":"X","u":1.187,"ex":7.891,"ey":7.886,"d":2.83,"p":0.077},{"id":1,"side":"C","role":"F","u":0.646,"ex":5.889,"ey":4.532,"d":4.366,"p":0},{"id":2,"side":"C","role":"F","u":1.347,"ex":14.826,"ey":3.75,"d":5.325,"p":0},{"id":3,"side":"C","role":"X","u":0.272,"ex":11.891,"ey":7.045,"d":2.161,"p":0.14},{"id":4,"side":"C","role":"F","u":0.713,"ex":12.804,"ey":9.939,"d":4.835,"p":0},{"id":5,"side":"C","role":"X","u":1.219,"ex":9.734,"ey":3.598,"d":2.417,"p":0.24}]},{"id":"x4","k":4,"pattern":"nearP","pAny":0.721,"objects":[{"id":0,"side":"C","role":"X","u":1.171,"ex":11.116,"ey":8.109,"d":2.386,"p":0.248},{"id":1,"side":"C","role":"F","u":0.46,"ex":5.729,"ey":9.439,"d":5.484,"p":0},{"id":2,"side":"C","role":"X","u":0.614,"ex":9.073,"ey":4.236,"d":1.992,"p":0.475},{"id":3,"side":"C","role":"F","u":1.022,"ex":5.613,"ey":4.459,"d":4.649,"p":0},{"id":4,"side":"C","role":"X","u":0.541,"ex":11.979,"ey":4.825,"d":2.302,"p":0.149},{"id":5,"side":"C","role":"X","u":0.643,"ex":7.857,"ey":6.915,"d":2.331,"p":0.169}]},{"id":"x5","k":4,"pattern":"nearP","pAny":0.735,"objects":[{"id":0,"side":"C","role":"X","u":1.478,"ex":10.541,"ey":3.132,"d":2.918,"p":0.103},{"id":1,"side":"C","role":"F","u":0.386,"ex":10.847,"ey":10.342,"d":4.424,"p":0},{"id":2,"side":"C","role":"X","u":1.276,"ex":12.509,"ey":6.742,"d":2.617,"p":0.168},{"id":3,"side":"C","role":"X","u":0.62,"ex":7.71,"ey":5.175,"d":2.434,"p":0.084},{"id":4,"side":"C","role":"F","u":0.923,"ex":4.604,"ey":6.966,"d":5.482,"p":0},{"id":5,"side":"C","role":"X","u":0.66,"ex":9.084,"ey":7.602,"d":1.846,"p":0.613}]},{"id":"x6","k":4,"pattern":"farP","pAny":0.418,"objects":[{"id":0,"side":"C","role":"X","u":1.096,"ex":7.583,"ey":4.634,"d":2.776,"p":0.074},{"id":1,"side":"C","role":"F","u":0.463,"ex":14.613,"ey":5.994,"d":4.613,"p":0},{"id":2,"side":"C","role":"X","u":0.951,"ex":11.88,"ey":7.879,"d":2.658,"p":0.082},{"id":3,"side":"C","role":"X","u":1.655,"ex":11.62,"ey":3.959,"d":2.606,"p":0.214},{"id":4,"side":"C","role":"X","u":0.381,"ex":8.746,"ey":7.846,"d":2.231,"p":0.13},{"id":5,"side":"C","role":"F","u":0.759,"ex":4.561,"ey":6.81,"d":5.499,"p":0}]},{"id":"x7","k":4,"pattern":"farP","pAny":0.338,"objects":[{"id":0,"side":"C","role":"X","u":0.42,"ex":8.309,"ey":7.547,"d":2.292,"p":0.089},{"id":1,"side":"C","role":"X","u":0.915,"ex":11.947,"ey":4.158,"d":2.68,"p":0.063},{"id":2,"side":"C","role":"F","u":0.732,"ex":7.042,"ey":10.693,"d":5.548,"p":0},{"id":3,"side":"C","role":"X","u":1.643,"ex":11.939,"ey":7.938,"d":2.741,"p":0.174},{"id":4,"side":"C","role":"F","u":0.392,"ex":15.337,"ey":5.675,"d":5.346,"p":0},{"id":5,"side":"C","role":"X","u":0.696,"ex":8.271,"ey":4.159,"d":2.526,"p":0.061}]}],"practice":[{"id":"q0","k":3,"pattern":"nearP","pAny":0.579,"objects":[{"id":0,"side":"C","role":"X","u":0.764,"ex":10.666,"ey":3.551,"d":2.538,"p":0.08,"tx":10.988,"ty":3.24},{"id":1,"side":"C","role":"F","u":0.719,"ex":15.071,"ey":4.55,"d":5.274,"p":0,"tx":14.919,"ty":4.78},{"id":2,"side":"C","role":"X","u":1.447,"ex":12.201,"ey":7.643,"d":2.747,"p":0.149,"tx":11.537,"ty":6.937},{"id":3,"side":"C","role":"F","u":0.589,"ex":9.338,"ey":10.707,"d":4.753,"p":0,"tx":9.632,"ty":10.678},{"id":4,"side":"C","role":"X","u":0.716,"ex":8.01,"ey":6.188,"d":1.999,"p":0.463,"tx":7.45,"ty":6.541},{"id":5,"side":"C","role":"F","u":0.87,"ex":7.174,"ey":2.526,"d":4.479,"p":0,"tx":7.285,"ty":3.131}]},{"id":"q1","k":4,"pattern":"farP","pAny":0.329,"objects":[{"id":0,"side":"C","role":"X","u":0.462,"ex":8.93,"ey":8.086,"d":2.344,"p":0.068,"tx":8.972,"ty":8.473},{"id":1,"side":"C","role":"X","u":1.066,"ex":12.092,"ey":7.838,"d":2.785,"p":0.064,"tx":12.802,"ty":7.245},{"id":2,"side":"C","role":"X","u":1.21,"ex":7.619,"ey":5.038,"d":2.568,"p":0.176,"tx":7.415,"ty":5.274},{"id":3,"side":"C","role":"F","u":0.301,"ex":14.683,"ey":5.73,"d":4.691,"p":0,"tx":14.701,"ty":5.525},{"id":4,"side":"C","role":"F","u":0.682,"ex":5.766,"ey":8.047,"d":4.703,"p":0,"tx":5.587,"ty":8.427},{"id":5,"side":"C","role":"X","u":1.517,"ex":11.925,"ey":3.583,"d":3.089,"p":0.066,"tx":10.468,"ty":3.261}]}]};
+// True centers: independent and uniform in each shaded region, drawn fresh for every participant
+// (redrawn only in the rare case that two object bodies would lie on top of each other).
+function e2Truth(layout) {
+  for (let t = 1; ; t++) {
+    const c = layout.objects.map(o => { const r = o.u * Math.sqrt(Math.random()), th = 2 * Math.PI * Math.random(); return { x: o.ex + r * Math.cos(th), y: o.ey + r * Math.sin(th) }; });
+    let sep = true;
+    for (let i = 0; i < c.length && sep; i++) for (let j = i + 1; j < c.length; j++) if (Math.hypot(c[i].x - c[j].x, c[i].y - c[j].y) < 2 * R_OBJ) { sep = false; break; }
+    if (sep || t >= 500) return { ...layout, truthDraws: t, objects: layout.objects.map((o, i) => ({ ...o, tx: Math.round(c[i].x * 1000) / 1000, ty: Math.round(c[i].y * 1000) / 1000 })) };
+  }
+}
+function practiceItems() { return EXP === 2 ? E2.practice.map(L => ({ L, cue: 'C' })) : buildPractice(); }
+function mainItems(group) { return EXP === 2 ? E2.main.map(L => ({ L: e2Truth(L), cue: 'C' })) : buildLayouts().map((L, i) => ({ L, cue: cueFor(i, group) })); }
 </script>
 
 <script>
@@ -230,9 +248,9 @@ const screens = ['s-intro', 's-instr', 's-trial', 's-ready', 's-debrief', 's-don
 function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
 
 const hash = (location.hash || '').toLowerCase();
-const group = hash === '#a' ? 0 : hash === '#b' ? 1 : (Math.random() < 0.5 ? 0 : 1);
+const group = EXP === 2 ? 'E2' : hash === '#a' ? 0 : hash === '#b' ? 1 : (Math.random() < 0.5 ? 0 : 1);
 const session = {
-  v: 1, sid: Math.random().toString(36).slice(2, 10), group, groupSource: (hash === '#a' || hash === '#b') ? 'link' : 'random',
+  v: 1, exp: EXP, sid: Math.random().toString(36).slice(2, 10), group, groupSource: EXP === 2 ? 'exp2' : (hash === '#a' || hash === '#b') ? 'link' : 'random',
   startedAt: new Date().toISOString(), finishedAt: null, complete: false,
   viewport: { w: innerWidth, h: innerHeight }, coarsePointer: matchMedia('(pointer: coarse)').matches,
   practice: [], trials: [], strategy: ''
@@ -243,7 +261,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 
 function sitesSVG(cue, ring) {
   let s = '';
-  for (const side of ['L', 'R']) {
+  for (const side of SITE_KEYS) {
     const p = SITES[side], on = side === cue, col = on ? 'var(--cue)' : 'var(--site-off)';
     if (ring) s += `<circle cx="${p.x}" cy="${p.y}" r="${BOUND}" fill="none" stroke="${col}" stroke-width="${on ? .06 : .04}" stroke-dasharray=".22 .16" opacity="${on ? 1 : .6}"/>`;
     s += `<circle cx="${p.x}" cy="${p.y}" r="1" fill="${on ? 'var(--cue-soft)' : 'none'}" stroke="${col}" stroke-width="${on ? .08 : .04}" opacity="${on ? 1 : .6}"/>`;
@@ -253,32 +271,36 @@ function sitesSVG(cue, ring) {
 }
 
 /* ---------- Walkthrough ---------- */
-const TUT_OBJ = { ex: 7.3, ey: 4.4, u: 1.0, tx: 6.75, ty: 4.85 };
+const TC = EXP === 2 ? 'C' : 'L', TX = SITES[TC].x - SITES.L.x; // the walkthrough is drawn around the cued site
+const TUT_OBJ = { ex: 7.3 + TX, ey: 4.4, u: 1.0, tx: 6.75 + TX, ty: 4.85 };
+const TLAB = EXP === 2 ? `x="${TUT_OBJ.ex - 1.25}" text-anchor="end"` : 'x="8.6"'; // with the site in the middle the labels go left of the object
 let tutStep = 0, tutChecked = false;
 const bodySVG = (x, y, col) => `<circle cx="${x}" cy="${y}" r="${R_OBJ}" fill="var(--obj-soft)" stroke="${col}" stroke-width=".07"/><circle cx="${x}" cy="${y}" r=".11" fill="${col}"/>`;
 const guessSVG = o => `<circle class="region" cx="${o.ex}" cy="${o.ey}" r="${o.u}" fill="var(--obj-soft)"/><circle cx="${o.ex}" cy="${o.ey}" r=".11" fill="var(--obj)"/>`;
 const TUT = [
   { title: 'A new disk is about to be placed',
-    text: 'The table has two spots. On every trial one of them is highlighted in blue: that is where the new disk will go. The grey spot does not matter on that trial.',
-    svg: () => sitesSVG('L', false) },
+    text: EXP === 2 ? 'The blue spot in the middle of the table is where the new disk will go.'
+      : 'The table has two spots. On every trial one of them is highlighted in blue: that is where the new disk will go. The grey spot does not matter on that trial.',
+    svg: () => sitesSVG(TC, false) },
   { title: 'Will it bump into something?',
     text: 'Other objects are already on the table. They are disks of the same size. If an object\'s center is inside the dashed ring, it overlaps the new disk and the disk collides. If every object\'s center is outside the ring, the disk fits.',
-    svg: () => sitesSVG('L', true) + bodySVG(6.6, 4.9, 'var(--bad)') + bodySVG(3.2, 8.0, 'var(--obj)')
-      + '<text class="lab" x="7.9" y="4.0" fill="var(--bad)">center inside the ring: collides</text><text class="lab" x="4.5" y="8.15" fill="var(--obj)">center outside: no problem</text>' },
+    svg: () => sitesSVG(TC, true) + bodySVG(6.6 + TX, 4.9, 'var(--bad)') + bodySVG(3.2 + TX, 8.0, 'var(--obj)')
+      + `<text class="lab" x="${7.9 + TX}" y="4.0" fill="var(--bad)">center inside the ring: collides</text><text class="lab" x="${4.5 + TX}" y="8.15" fill="var(--obj)">center outside: no problem</text>` },
   { title: 'You only have a rough idea where objects are',
     text: 'You will not see the objects themselves. For each one you see a dot, which is the best guess of its center, and a shaded area. The real center is somewhere inside the shaded area, and every point in it is equally likely. A bigger shaded area means a less certain position.',
-    svg: () => sitesSVG('L', true) + guessSVG(TUT_OBJ)
-      + '<text class="lab" x="8.6" y="2.9" fill="var(--obj)">dot: best guess</text><text class="lab" x="8.6" y="3.6" fill="var(--obj)">shaded: where the center could be</text>' },
+    svg: () => sitesSVG(TC, true) + guessSVG(TUT_OBJ)
+      + `<text class="lab" ${TLAB} y="2.9" fill="var(--obj)">dot: best guess</text><text class="lab" ${TLAB} y="3.6" fill="var(--obj)">shaded: where the center could be</text>` },
   { title: 'You can check an object',
     text: () => tutChecked ? 'A check shows where the object really is. This one turned out to have its center inside the ring, so here the disk would collide.' : 'Click the object to check it.',
     needsCheck: true,
-    svg: () => sitesSVG('L', true) + (tutChecked
+    svg: () => sitesSVG(TC, true) + (tutChecked
       ? `<circle cx="${TUT_OBJ.ex}" cy="${TUT_OBJ.ey}" r="${TUT_OBJ.u}" fill="var(--obj-soft)" opacity=".35"/><line x1="${TUT_OBJ.ex}" y1="${TUT_OBJ.ey}" x2="${TUT_OBJ.tx}" y2="${TUT_OBJ.ty}" stroke="var(--bad)" stroke-width=".03"/>` + bodySVG(TUT_OBJ.tx, TUT_OBJ.ty, 'var(--bad)')
-      : `<g class="o live">${guessSVG(TUT_OBJ)}<circle class="hit" data-t="1" tabindex="0" role="button" aria-label="Check object" cx="${TUT_OBJ.ex}" cy="${TUT_OBJ.ey}" r="${TUT_OBJ.u}"/></g><text class="lab" x="8.6" y="4.5" fill="var(--obj)">click me</text>`) },
+      : `<g class="o live">${guessSVG(TUT_OBJ)}<circle class="hit" data-t="1" tabindex="0" role="button" aria-label="Check object" cx="${TUT_OBJ.ex}" cy="${TUT_OBJ.ey}" r="${TUT_OBJ.u}"/></g><text class="lab" x="${8.6 + TX}" y="4.5" fill="var(--obj)">click me</text>`) },
   { title: 'Six objects, only two checks',
-    text: 'A real trial looks like this. There are six objects and you may check at most two of them, so choose which ones. Then answer Fits (F key) or Collides (J key). You can also answer with one check or none. About half of the trials fit. Try to answer as accurately as you can. There is no time limit.',
+    text: EXP === 2 ? 'A real trial looks like this. There are six objects and you may check at most two of them, so choose which ones. Then answer Fits (F key) or Collides (J key). Two checks will often not settle it: when you are still unsure, give your best guess. Try to answer as accurately as you can. There is no time limit.'
+      : 'A real trial looks like this. There are six objects and you may check at most two of them, so choose which ones. Then answer Fits (F key) or Collides (J key). You can also answer with one check or none. About half of the trials fit. Try to answer as accurately as you can. There is no time limit.',
     last: true,
-    svg: () => { const L = buildPractice()[1].L; return sitesSVG('R', true) + L.objects.slice().sort((a, b) => b.u - a.u).map(guessSVG).join(''); } },
+    svg: () => { const it = practiceItems()[1]; return sitesSVG(it.cue, true) + it.L.objects.slice().sort((a, b) => b.u - a.u).map(guessSVG).join(''); } },
 ];
 function tutDraw() {
   const st = TUT[tutStep];
@@ -288,7 +310,7 @@ function tutDraw() {
   $('tut-text').textContent = typeof st.text === 'function' ? st.text() : st.text;
   $('tut').innerHTML = st.svg();
   $('tut-back').disabled = tutStep === 0;
-  $('tut-next').textContent = st.last ? 'Start 3 practice trials' : 'Next';
+  $('tut-next').textContent = st.last ? `Start ${practiceItems().length} practice trials` : 'Next';
   $('tut-next').disabled = !!st.needsCheck && !tutChecked;
 }
 function tutCheck(e) { if (e.target.closest('[data-t]')) { tutChecked = true; tutDraw(); $('tut-next').focus(); } }
@@ -344,9 +366,9 @@ function respond(answer) {
   const truth = collides(L, cue) ? 'collides' : 'fits';
   const sorted = L.objects.slice().sort((a, b) => Math.hypot(a.ex - site.x, a.ey - site.y) - Math.hypot(b.ex - site.x, b.ey - site.y));
   const rec = {
-    order: idx, layout: L.id, cue, cuedType: cue === 'L' ? L.leftType : L.rightType, leftType: L.leftType, rightType: L.rightType,
-    truth, response: answer, correct: answer === truth, rt, nChecks: cur.reveals.length,
-    checks: cur.reveals.map(r => { const o = L.objects.find(x => x.id === r.o); return { o: o.id, t: r.t, role: o.role, side: o.side, onCuedSide: o.side === cue, nearestRank: sorted.indexOf(o) + 1, crossesCuedBoundary: Math.abs(Math.hypot(o.ex - site.x, o.ey - site.y) - BOUND) < o.u }; }),
+    order: idx, layout: L.id, cue, cuedType: EXP === 2 ? L.pattern : cue === 'L' ? L.leftType : L.rightType, leftType: L.leftType, rightType: L.rightType,
+    k: L.k, pAny: L.pAny, truthDraws: L.truthDraws, truth, response: answer, correct: answer === truth, rt, nChecks: cur.reveals.length,
+    checks: cur.reveals.map(r => { const o = L.objects.find(x => x.id === r.o); return { o: o.id, t: r.t, role: o.role, side: o.side, onCuedSide: o.side === cue, nearestRank: sorted.indexOf(o) + 1, crossesCuedBoundary: Math.abs(Math.hypot(o.ex - site.x, o.ey - site.y) - BOUND) < o.u, p: o.p }; }),
     objects: L.objects
   };
   (practice ? session.practice : session.trials).push(rec);
@@ -360,7 +382,7 @@ function respond(answer) {
     fbEl.append(p, b); b.focus();
   } else {
     cur.phase = 'wait'; draw();
-    if ((idx + 1) % 6 === 0) save();
+    if ((idx + 1) % (EXP === 2 ? 4 : 6) === 0) save();
     setTimeout(next, 350);
   }
 }
@@ -388,9 +410,9 @@ $('tut').addEventListener('click', tutCheck);
 $('tut').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tutCheck(e); } });
 $('tut-next').onclick = () => {
   if (!TUT[tutStep].last) { tutStep++; tutDraw(); return; }
-  queue = buildPractice().map(p => ({ ...p, practice: true })); idx = 0; show('s-trial'); startTrial(); };
+  queue = practiceItems().map(p => ({ ...p, practice: true })); idx = 0; show('s-trial'); startTrial(); };
 $('b-main').onclick = () => {
-  queue = shuffle(buildLayouts().map((L, i) => ({ L, cue: cueFor(i, group), practice: false })));
+  queue = shuffle(mainItems(group).map(it => ({ ...it, practice: false })));
   idx = 0; show('s-trial'); startTrial();
 };
 $('b-finish').onclick = async () => {
@@ -456,6 +478,11 @@ async function ownerPanel() {
   } catch (_) { clearTimeout(timer); st.textContent = 'Saved responses could not be loaded.'; }
 }
 
+if (EXP === 2) {
+  $('intro-eyebrow').textContent = 'MIT 9.66 class project · about 3 minutes';
+  $('ready-title').textContent = E2.main.length + ' trials, no feedback';
+  $('arena').setAttribute('aria-label', 'Table with one placement site and six objects');
+}
 initStore();
 ownerPanel();
 </script>
