@@ -2,3 +2,4 @@ data/
 analysis/results.json
 analysis/*.png
 __pycache__/
+report/*.pdf

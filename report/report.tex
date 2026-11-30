@@ -1,0 +1,196 @@
+% 9.66 final project report: fill-in template.
+% Every "TODO" is a place for your own text. Nothing here is written content.
+% Upload this folder to Overleaf (the course requires a draft with version history) together with a
+% figures/ folder holding fig_first_check.png, fig_accuracy.png and fig_participants.png from analysis/.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+\graphicspath{{figures/}{../analysis/}}
+
+\title{TODO: title}
+\author{Yifan Kang \\ 9.66 Final Project}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% TODO: question, what you did, main result, what it implies.
+\end{abstract}
+
+\section{Introduction}
+% TODO: the question and why it matters for human cognition.
+% TODO: the idea you build on~\citep{belledonne2026adaptive,cncl_notebook}.
+% TODO: what this project tests and what you predicted.
+
+\section{Task}
+\subsection{Stimuli and procedure}
+% TODO: the display (objects, estimated centers, uncertainty regions, placement site, collision boundary).
+% TODO: what a participant does on one trial (reveals, response).
+
+\begin{figure}[t]
+  \centering
+  % TODO: add a screenshot of one trial as figures/trial_example.png, then uncomment.
+  % \includegraphics[width=0.7\linewidth]{trial_example.png}
+  \caption{\textbf{TODO: one-line summary.} TODO: what the reader is looking at.}
+  \label{fig:trial}
+\end{figure}
+
+\subsection{Trial types}
+% TODO: explain each type and why it is there.
+\begin{table}[t]
+  \centering
+  \caption{TODO: trial types in Experiment~1.}
+  \label{tab:types}
+  \begin{tabular}{llcc}
+    \toprule
+    Type & Objects near the cued site & Trials per participant & Closest object can change the answer \\
+    \midrule
+    % TODO & TODO & TODO & TODO \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Participants}
+% TODO: how many, how recruited, counterbalancing groups, exclusions and the rule used,
+% and that one participant is the author.
+
+\section{Models}
+\subsection{Shared assumptions}
+% TODO: location prior, reveal budget, response rule.
+% Collision probability of one object (region radius $u$, estimated distance $d$ from the site, boundary $b$):
+\begin{equation}
+  p_i = \Pr\bigl(\lVert c_i - s \rVert < b\bigr), \qquad c_i \sim \mathrm{Uniform}\bigl(\text{disk of radius } u_i\bigr)
+  \label{eq:pcollide}
+\end{equation}
+% Posterior probability of a collision given the set $R$ of revealed objects, none of which collides:
+\begin{equation}
+  \Pr(\text{collide} \mid R) = 1 - \prod_{j \notin R} (1 - p_j)
+  \label{eq:posterior}
+\end{equation}
+
+\subsection{Task-directed}
+% TODO: describe the rule in words, then justify it.
+% Expected error after revealing object $i$, with $e(q) = \min(q, 1-q)$:
+\begin{equation}
+  \mathbb{E}[\text{error} \mid \text{reveal } i] = (1 - p_i)\; e\Bigl(1 - \prod_{j \notin R,\, j \neq i} (1 - p_j)\Bigr)
+  \label{eq:expected_error}
+\end{equation}
+
+\subsection{Nearest-first}
+% TODO
+
+\subsection{Uniform}
+% TODO
+
+\subsection{Largest overlap area}
+% TODO: where this rule came from and how it differs from \cref{eq:pcollide}.
+
+\subsection{Stopping rule}
+% TODO: state whether the models stop checking once the posterior is certain, and why.
+
+\section{Experiment 1}
+\subsection{First check}
+% TODO: what \cref{fig:first_check} shows and the takeaway.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{fig_first_check.png}
+  \caption{\textbf{TODO: one-line summary.} TODO: bars, groups, number of participants and trials.}
+  \label{fig:first_check}
+\end{figure}
+
+\subsection{Accuracy}
+% TODO: what \cref{fig:accuracy} shows and the takeaway.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{fig_accuracy.png}
+  \caption{\textbf{TODO: one-line summary.} TODO.}
+  \label{fig:accuracy}
+\end{figure}
+
+\subsection{Individual participants}
+% TODO: what \cref{fig:participants} shows and the takeaway.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.7\linewidth]{fig_participants.png}
+  \caption{\textbf{TODO: one-line summary.} TODO: what the score is, which participant is the author.}
+  \label{fig:participants}
+\end{figure}
+
+\subsection{Cue effect}
+% TODO
+
+\subsection{When people stop checking}
+% TODO
+
+% Numbers for this table are printed by: python3 analysis/analyze.py data/<responses>.json
+\begin{table}[t]
+  \centering
+  \caption{TODO: people and models in Experiment~1.}
+  \label{tab:exp1}
+  \begin{tabular}{lcccc}
+    \toprule
+     & First check could collide (\%) & First check is nearest (\%) & Accuracy (\%) & Checks per trial \\
+    \midrule
+    People          &  &  &  &  \\
+    \midrule
+    Task-directed   &  &  &  &  \\
+    Largest overlap &  &  &  &  \\
+    Nearest-first   &  &  &  &  \\
+    Uniform         &  &  &  &  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Experiment 2}
+\subsection{Motivation and design}
+% TODO: what Experiment 1 could not tell you, and what was changed.
+\subsection{Results}
+% TODO
+\begin{table}[t]
+  \centering
+  \caption{TODO: first checks in Experiment~2.}
+  \label{tab:exp2}
+  \begin{tabular}{lcccc}
+    \toprule
+     & Nearest (\%) & Most likely to collide (\%) & Biggest region (\%) & Accuracy (\%) \\
+    \midrule
+    People          &  &  &  &  \\
+    \midrule
+    Task-directed   &  &  &  &  \\
+    Largest overlap &  &  &  &  \\
+    Nearest-first   &  &  &  &  \\
+    Uniform         &  &  &  &  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Discussion}
+\subsection{What worked}
+% TODO
+\subsection{What did not work, and why}
+% TODO
+\subsection{Implications for human cognition}
+% TODO
+\subsection{Limitations and next steps}
+% TODO
+
+\section*{Use of AI}
+% TODO: state how AI was used, in line with the course policy.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Stimulus parameters}
+% TODO
+\section{Instructions shown to participants}
+% TODO
+
+\end{document}
