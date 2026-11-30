@@ -54,4 +54,4 @@ python3 analysis/analyze.py data/responses.json        # tables + analysis/resul
 python3 analysis/figures.py                            # analysis/fig1_*.png, fig2_*.png
 ```
 
-`analysis/models.py` holds the three models (task-directed, nearest-first, uniform). `analyze.py` takes `--exclude-sid PREFIX` and `--max-uncued FRACTION` to drop participants. Response data and results are not kept in this repository.
+`analysis/models.py` holds the models (task-directed, largest overlap area, nearest-first, uniform). `analyze.py` takes `--exclude-sid PREFIX` and `--max-uncued FRACTION` to drop participants. Response data and results are not kept in this repository.

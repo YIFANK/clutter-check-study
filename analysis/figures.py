@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 HERE = os.path.dirname(__file__)
 R = json.load(open(os.path.join(HERE, "results.json")))["experiment1"]
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e3e2dd"
-WHO = [("human", "People", "#52514e"), ("task_directed", "Task-directed", "#2a78d6"), ("nearest", "Nearest-first", "#eb6834"), ("uniform", "Uniform", "#1baf7a")]
+WHO = [("human", "People", "#52514e"), ("task_directed", "Task-directed", "#2a78d6"), ("overlap_area", "Largest overlap", "#eb6834"), ("nearest", "Nearest-first", "#1baf7a"), ("uniform", "Uniform", "#eda100")]
 BLOCKS = [("all", "All trials"), ("closest_cannot_change", "Closest object\ncannot change the answer"), ("closest_is_informative", "Closest object\nis informative")]
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": GRID, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK})
 
@@ -23,13 +23,13 @@ def style(ax):
 
 
 def grouped(ax, key, title):
-    w = 0.19
+    w = 0.15
     for j, (who, label, col) in enumerate(WHO):
         vals = [100 * R[b][who][key] for b, _ in BLOCKS]
-        xs = [i + (j - 1.5) * (w + 0.02) for i in range(len(BLOCKS))]
+        xs = [i + (j - (len(WHO) - 1) / 2) * (w + 0.02) for i in range(len(BLOCKS))]
         ax.bar(xs, vals, w, color=col, label=label, linewidth=0)
         for x, v in zip(xs, vals):
-            ax.text(x, v + 1.5, "%.0f" % v, ha="center", va="bottom", fontsize=8, color=INK)
+            ax.text(x, v + 1.5, "%.0f" % v, ha="center", va="bottom", fontsize=7.5, color=INK)
     ax.set_xticks(range(len(BLOCKS)))
     ax.set_xticklabels([l for _, l in BLOCKS])
     ax.set_ylim(0, 112)
@@ -39,24 +39,24 @@ def grouped(ax, key, title):
     style(ax)
 
 
-fig, axes = plt.subplots(1, 2, figsize=(11, 3.9))
+fig, axes = plt.subplots(1, 2, figsize=(12.5, 3.9))
 grouped(axes[0], "first_crossing", "First check is an object that could collide")
 grouped(axes[1], "accuracy", "Fits / collides answer is correct")
-axes[0].legend(frameon=False, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.2), handlelength=1, columnspacing=1.4)
+axes[0].legend(frameon=False, ncol=5, loc="upper left", bbox_to_anchor=(0, -0.2), handlelength=1, columnspacing=1.4)
 fig.suptitle("Experiment 1: %d participants, %d trials" % (R["n_participants"], R["n_trials"]), x=0.01, ha="left", fontsize=9, color=MUTED)
 fig.tight_layout(rect=(0, 0.02, 1, 0.96))
 fig.savefig(os.path.join(HERE, "fig1_first_check_and_accuracy.png"), dpi=200)
 
 # per participant, on the trials where the closest object cannot change the answer
 P = sorted(R["participants"].items(), key=lambda kv: -kv[1]["agree_decoy_trials"]["task_directed"])
-fig, ax = plt.subplots(figsize=(7.2, 0.42 * len(P) + 1.5))
-h = 0.36
+fig, ax = plt.subplots(figsize=(7.2, 0.56 * len(P) + 1.5))
+h = 0.25
 for i, (sid, p) in enumerate(P):
     y = len(P) - 1 - i
-    for k, (m, label, col) in enumerate(WHO[1:3]):
+    for k, (m, label, col) in enumerate(WHO[1:4]):
         v = 100 * p["agree_decoy_trials"][m]
-        ax.barh(y + (0.5 - k) * (h + 0.04), v, h, color=col, linewidth=0, label=label if i == 0 else None)
-        ax.text(v + 1.5, y + (0.5 - k) * (h + 0.04), "%.0f" % v, va="center", fontsize=8, color=INK)
+        ax.barh(y + (1 - k) * (h + 0.03), v, h, color=col, linewidth=0, label=label if i == 0 else None)
+        ax.text(v + 1.5, y + (1 - k) * (h + 0.03), "%.0f" % v, va="center", fontsize=7.5, color=INK)
 ax.set_yticks(range(len(P)))
 ax.set_yticklabels([sid[:4] for sid, _ in P][::-1], fontfamily="DejaVu Sans Mono")
 ax.set_xlim(0, 108)
@@ -68,7 +68,7 @@ for s in ("top", "right", "left"):
 ax.xaxis.grid(True, color=GRID, linewidth=0.8)
 ax.set_axisbelow(True)
 ax.tick_params(length=0)
-ax.legend(frameon=False, ncol=2, loc="upper left", bbox_to_anchor=(0, -0.16), handlelength=1)
+ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.16), handlelength=1)
 fig.tight_layout()
 fig.savefig(os.path.join(HERE, "fig2_participants.png"), dpi=200)
 print("wrote fig1_first_check_and_accuracy.png, fig2_participants.png")

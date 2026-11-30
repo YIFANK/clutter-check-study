@@ -10,6 +10,10 @@ They differ only in WHICH unrevealed object they check next:
   * task_directed - the object with the greatest expected reduction in fit/collision error,
                     recomputed after each reveal (ties broken at random).
 
+Added after two participants described their strategy this way (not in the proposal):
+  * overlap_area  - the unrevealed object whose shaded region overlaps the collision boundary disk by the
+                    largest AREA. This is p * pi * u^2, so unlike the collision probability p it favours big regions.
+
 STOP_WHEN_CERTAIN (not in the proposal, added for the "answer once the belief is settled" hypothesis):
 when True, every model stops checking as soon as the posterior is 0 or 1. It changes how many reveals a
 model makes, never its accuracy or its first check.
@@ -21,7 +25,7 @@ BOUND = 2.0
 MAX_CHECKS = 2
 SITES = {"L": (5.5, 6.0), "R": (14.5, 6.0), "C": (10.0, 6.0)}
 STOP_WHEN_CERTAIN = True
-MODELS = ("task_directed", "nearest", "uniform")
+MODELS = ("task_directed", "overlap_area", "nearest", "uniform")
 
 
 def p_inside(d, u, b=BOUND):
@@ -47,6 +51,7 @@ def prepare(objects, cue):
         out.append({
             "id": o["id"], "role": o["role"], "side": o["side"], "u": o["u"], "d": d,
             "p": p_inside(d, o["u"]),
+            "area": p_inside(d, o["u"]) * math.pi * o["u"] ** 2,  # region area inside the boundary
             "hit": math.hypot(o["tx"] - sx, o["ty"] - sy) < BOUND,
         })
     return out
@@ -91,6 +96,10 @@ def next_check_distribution(model, objs, revealed):
     if model == "nearest":
         best = min(left, key=lambda o: o["d"])
         return {best["id"]: 1.0}
+    if model == "overlap_area":
+        top = max(o["area"] for o in left)
+        ties = [o["id"] for o in left if top - o["area"] < 1e-9]
+        return {i: 1.0 / len(ties) for i in ties}
     if model == "task_directed":
         gain = {o["id"]: error(pc) - expected_error_after(objs, revealed, o["id"]) for o in left}
         top = max(gain.values())

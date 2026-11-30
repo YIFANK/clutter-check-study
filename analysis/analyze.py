@@ -166,25 +166,32 @@ def experiment2(sessions):
         for t in s["trials"]:
             a = analyse_trial(t, cache)
             X = [o for o in a["objs"] if crossing(o)]
-            top_p, big_u = max(X, key=lambda o: o["p"]), max(X, key=lambda o: o["u"])
+            top_p, big_u, top_a = max(X, key=lambda o: o["p"]), max(X, key=lambda o: o["u"]), max(X, key=lambda o: o["area"])
             f = a["first"]
-            rows.append({"sid": s["sid"], "correct": t["correct"], "n_checks": t["nChecks"], "k": len(X),
+            rows.append({"sid": s["sid"], "correct": t["correct"], "n_checks": t["nChecks"], "k": len(X), "first_id": f["id"] if f else None,
                          "first_nearest": bool(f and f["id"] == a["nearest"]["id"]), "first_top_p": bool(f and f["id"] == top_p["id"]),
-                         "first_biggest": bool(f and f["id"] == big_u["id"]), "first_crossing": a["first_crossing"],
+                         "first_biggest": bool(f and f["id"] == big_u["id"]), "first_top_area": bool(f and f["id"] == top_a["id"]), "first_crossing": a["first_crossing"],
+                         "top_area_is_top_p": top_a["id"] == top_p["id"], "top_area_is_biggest": top_a["id"] == big_u["id"], "layout": t["layout"],
                          "top_p_is_biggest": top_p["id"] == big_u["id"], "ideal": a["ideal"],
                          "pred": a["pred"], "objs": a["objs"], "top_p": top_p["id"], "nearest": a["nearest"]["id"]})
     if not rows:
         return {"n_participants": 0}
     res = {"n_participants": len(sessions), "n_trials": len(rows),
-           "human": {k: mean(x[k] for x in rows) for k in ("first_nearest", "first_top_p", "first_biggest", "first_crossing", "correct", "n_checks", "ideal")},
+           "human": {k: mean(x[k] for x in rows) for k in ("first_nearest", "first_top_p", "first_top_area", "first_biggest", "first_crossing", "correct", "n_checks", "ideal")},
+           "rules_disagree": {name: {"n_trials": sum(sel(x) for x in rows), "n_layouts": len({x["layout"] for x in rows if sel(x)}),
+                                     "first_top_p": mean(x["first_top_p"] for x in rows if sel(x)), "first_top_area": mean(x["first_top_area"] for x in rows if sel(x)),
+                                     "first_biggest": mean(x["first_biggest"] for x in rows if sel(x))}
+                              for name, sel in (("top_area_vs_top_p", lambda x: not x["top_area_is_top_p"]), ("top_area_vs_biggest", lambda x: not x["top_area_is_biggest"]),
+                                                ("top_p_vs_biggest", lambda x: not x["top_p_is_biggest"]))},
            "trials_where_top_p_is_not_biggest": {"n": sum(not x["top_p_is_biggest"] for x in rows),
                                                  "first_top_p": mean(x["first_top_p"] for x in rows if not x["top_p_is_biggest"]),
                                                  "first_biggest": mean(x["first_biggest"] for x in rows if not x["top_p_is_biggest"])}}
     for m in M.MODELS:
         res[m] = {"first_nearest": mean(x["pred"][m]["first"].get(x["nearest"], 0.0) for x in rows),
                   "first_top_p": mean(x["pred"][m]["first"].get(x["top_p"], 0.0) for x in rows),
-                  "accuracy": mean(x["pred"][m]["accuracy"] for x in rows)}
-    res["participants"] = {s["sid"]: {k: mean(x[k] for x in rows if x["sid"] == s["sid"]) for k in ("first_nearest", "first_top_p", "first_biggest", "correct", "n_checks")} | {"strategy": s.get("strategy", "")} for s in sessions}
+                  "accuracy": mean(x["pred"][m]["accuracy"] for x in rows),
+                  "agree": mean(x["pred"][m]["first"].get(x["first_id"], 0.0) for x in rows if x["first_id"] is not None)}
+    res["participants"] = {s["sid"]: {k: mean(x[k] for x in rows if x["sid"] == s["sid"]) for k in ("first_nearest", "first_top_p", "first_top_area", "first_biggest", "correct", "n_checks")} | {"strategy": s.get("strategy", "")} for s in sessions}
     return res
 
 
@@ -205,12 +212,12 @@ def report(r1, r2, dropped):
             print("  %-15s %10s %10s %10s %9s %8.2f" % (who, pct(x["first_crossing"]), pct(x["first_nearest"]), pct(x["first_cued_side"]), pct(x["accuracy"]), x["n_checks"]))
         print("  ideal response given participants' own checks: %s" % pct(b["human"]["accuracy_ideal_given_own_checks"]))
     print("\nper participant (mean probability each model gives to the participant's first check; decoy = trials where closest cannot change the answer)")
-    print("  %-9s %3s %5s %6s | %-17s | %-17s | %9s %9s | %s" % ("sid", "grp", "acc", "uncued", "all: TD near unif", "decoy: TD near unif", "crit near", "crit2 near", "stopped when settled"))
+    print("  %-9s %3s %5s %6s | %-23s | %-23s | %9s %9s | %s" % ("sid", "grp", "acc", "uncued", "all: TD area near unif", "decoy: TD area near unif", "crit near", "crit2 near", "stopped when settled"))
     for sid, p in r1["participants"].items():
         a, d = p["agree"], p["agree_decoy_trials"]
-        print("  %-9s %3s %5s %6s | %5s %5s %5s | %5s %5s %5s | %9s %9s | %s of %d; unsettled+checks left: %d" % (
-            sid, p["group"], pct(p["accuracy"]), pct(p["uncued_rate"]), pct(a["task_directed"]), pct(a["nearest"]), pct(a["uniform"]),
-            pct(d["task_directed"]), pct(d["nearest"]), pct(d["uniform"]), pct(p["critical_first_nearest"]), pct(p["critical2_first_nearest"]),
+        print("  %-9s %3s %5s %6s | %5s %5s %5s %5s | %5s %5s %5s %5s | %9s %9s | %s of %d; unsettled+checks left: %d" % (
+            sid, p["group"], pct(p["accuracy"]), pct(p["uncued_rate"]), pct(a["task_directed"]), pct(a["overlap_area"]), pct(a["nearest"]), pct(a["uniform"]),
+            pct(d["task_directed"]), pct(d["overlap_area"]), pct(d["nearest"]), pct(d["uniform"]), pct(p["critical_first_nearest"]), pct(p["critical2_first_nearest"]),
             pct(p["stopped_when_settled"]), p["n_settled"], p["answered_unsettled_with_checks_left"]))
     c = r1["cue_effect"]
     print("\ncue effect on layouts seen under both cues (%d layouts; %d-%d people per layout x cue):" % (c["layouts_seen_under_both_cues"], c["observations_per_item"]["min"], c["observations_per_item"]["max"]))
@@ -218,11 +225,13 @@ def report(r1, r2, dropped):
     print("\nEXPERIMENT 2: %d participants" % r2["n_participants"])
     if r2["n_participants"]:
         h = r2["human"]
-        print("  human  first check: nearest %s, most likely to collide %s, biggest region %s | accuracy %s (ideal given own checks %s)" % (pct(h["first_nearest"]), pct(h["first_top_p"]), pct(h["first_biggest"]), pct(h["correct"]), pct(h["ideal"])))
-        t = r2["trials_where_top_p_is_not_biggest"]
-        print("  on the %d trials where the most likely object is not the biggest: most likely %s, biggest %s" % (t["n"], pct(t["first_top_p"]), pct(t["first_biggest"])))
+        print("  human  first check: nearest %s, most likely to collide %s, largest overlap area %s, biggest region %s | accuracy %s (ideal given own checks %s)" % (pct(h["first_nearest"]), pct(h["first_top_p"]), pct(h["first_top_area"]), pct(h["first_biggest"]), pct(h["correct"]), pct(h["ideal"])))
+        for name, d in r2["rules_disagree"].items():
+            print("  where %s pick different objects (%d trials, %d layouts): most likely %s, largest overlap %s, biggest region %s" % (name.replace("_", " "), d["n_trials"], d["n_layouts"], pct(d["first_top_p"]), pct(d["first_top_area"]), pct(d["first_biggest"])))
+        for sid, q in r2["participants"].items():
+            print("  %-9s most likely %s, largest overlap %s, biggest %s, nearest %s | accuracy %s | %s" % (sid, pct(q["first_top_p"]), pct(q["first_top_area"]), pct(q["first_biggest"]), pct(q["first_nearest"]), pct(q["correct"]), q["strategy"][:60]))
         for m in M.MODELS:
-            print("  %-14s first check: nearest %s, most likely %s | accuracy %s" % (m, pct(r2[m]["first_nearest"]), pct(r2[m]["first_top_p"]), pct(r2[m]["accuracy"])))
+            print("  %-14s first check: nearest %s, most likely %s | accuracy %s | mean probability given to people's first check %s" % (m, pct(r2[m]["first_nearest"]), pct(r2[m]["first_top_p"]), pct(r2[m]["accuracy"]), pct(r2[m]["agree"])))
 
 
 def strip(o):
