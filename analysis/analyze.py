@@ -79,6 +79,22 @@ def count_categories(fits):
     return counts
 
 
+def stopping(rows):
+    """What people did once the answer was certain. `rows` need settled_at, settled_kind, seq, correct."""
+    out = {}
+    for kind in ("hit", "clear", "any"):
+        r = [x for x in rows if x["settled_at"] is not None and (kind == "any" or x["settled_kind"] == kind)]
+        now = [x for x in r if x["settled_at"] == len(x["seq"])]
+        out[kind] = {"n": len(r), "answered_immediately": len(now), "checked_again": len(r) - len(now),
+                     "immediate_rate": mean(x["settled_at"] == len(x["seq"]) for x in r),
+                     "correct_when_settled": mean(x["correct"] for x in r)}
+    open_ = [x for x in rows if x["settled_at"] is None]
+    out["never_settled"] = {"n": len(open_), "checks_left": sum(len(x["seq"]) < M.MAX_CHECKS for x in open_),
+                            "budget_used": sum(len(x["seq"]) >= M.MAX_CHECKS for x in open_), "correct": mean(x["correct"] for x in open_)}
+    out["n_trials"] = len(rows)
+    return out
+
+
 def crossing(o):
     return 0.0 < o["p"] < 1.0
 
@@ -105,6 +121,8 @@ def analyse_trial(t, cache):
     return {
         "objs": objs, "pred": pred, "first": first, "nearest": nearest, "seq": seq, "ideal": ideal,
         "settled_at": settled_at,
+        # how the answer became certain: a checked object collides ("hit"), or everything that could collide was cleared ("clear")
+        "settled_kind": None if settled_at is None else ("hit" if any(by_id[i]["hit"] for i in seq[:settled_at]) else "clear"),
         "first_crossing": bool(first and crossing(first)),
         "first_nearest": bool(first and first["id"] == nearest["id"]),
         "first_cued_side": bool(first and first["side"] == t["cue"]),
@@ -184,6 +202,9 @@ def experiment1(sessions):
             "strategy": s.get("strategy", ""),
         }
     out["participants"] = per
+    out["stopping"] = stopping(rows)
+    for s in sessions:
+        per[s["sid"]]["stopping"] = stopping([x for x in rows if x["sid"] == s["sid"]])
     out["best_model_counts"] = count_categories(p["fit"] for p in per.values())
 
     # cue effect on the same layout: does the side of the first check follow the cue?
@@ -214,7 +235,8 @@ def experiment2(sessions):
                          "first_biggest": bool(f and f["id"] == big_u["id"]), "first_top_area": bool(f and f["id"] == top_a["id"]), "first_crossing": a["first_crossing"],
                          "top_area_is_top_p": top_a["id"] == top_p["id"], "top_area_is_biggest": top_a["id"] == big_u["id"], "layout": t["layout"],
                          "top_p_is_biggest": top_p["id"] == big_u["id"], "ideal": a["ideal"],
-                         "pred": a["pred"], "objs": a["objs"], "top_p": top_p["id"], "nearest": a["nearest"]["id"]})
+                         "pred": a["pred"], "objs": a["objs"], "top_p": top_p["id"], "nearest": a["nearest"]["id"],
+                         "settled_at": a["settled_at"], "settled_kind": a["settled_kind"], "seq": a["seq"]})
     if not rows:
         return {"n_participants": 0}
     res = {"n_participants": len(sessions), "n_trials": len(rows),
@@ -232,6 +254,7 @@ def experiment2(sessions):
                   "first_top_p": mean(x["pred"][m]["first"].get(x["top_p"], 0.0) for x in rows),
                   "accuracy": mean(x["pred"][m]["accuracy"] for x in rows),
                   "agree": mean(x["pred"][m]["first"].get(x["first_id"], 0.0) for x in rows if x["first_id"] is not None)}
+    res["stopping"] = stopping(rows)
     fits = {s["sid"]: fit_models([{m: (x["pred"][m]["first"].get(x["first_id"], 0.0) if m != "uniform" else 1.0 / len(x["objs"])) for m in M.MODELS} for x in rows if x["sid"] == s["sid"] and x["first_id"] is not None]) for s in sessions}
     res["fits"] = fits
     res["best_model_counts"] = count_categories(fits.values())
@@ -268,6 +291,11 @@ def report(r1, r2, dropped):
         f = p["fit"]
         print("  %-9s %-28s (BIC gap to %s: %.1f)  " % (sid, f["category"], f["runner_up"], f["margin"]) + "  ".join("%s %.1f" % (m[:4], f["models"][m]["bic"]) for m in M.MODELS))
     print("  counts: " + ", ".join("%s %d" % kv for kv in r1["best_model_counts"].items()))
+    print_stopping("Experiment 1", r1["stopping"])
+    print("  per participant: answered immediately / trials where the answer became certain  (hit | clear) ; answered while still open with checks left")
+    for sid, p in r1["participants"].items():
+        t = p["stopping"]
+        print("    %-9s %2d/%2d | %2d/%2d ; %d" % (sid, t["hit"]["answered_immediately"], t["hit"]["n"], t["clear"]["answered_immediately"], t["clear"]["n"], t["never_settled"]["checks_left"]))
     c = r1["cue_effect"]
     print("\ncue effect on layouts seen under both cues (%d layouts; %d-%d people per layout x cue):" % (c["layouts_seen_under_both_cues"], c["observations_per_item"]["min"], c["observations_per_item"]["max"]))
     print("  first check on the LEFT side: %s when left is cued, %s when right is cued" % (pct(c["first_check_on_left_when_left_cued"]), pct(c["first_check_on_left_when_right_cued"])))
@@ -279,11 +307,21 @@ def report(r1, r2, dropped):
             print("  where %s pick different objects (%d trials, %d layouts): most likely %s, largest overlap %s, biggest region %s" % (name.replace("_", " "), d["n_trials"], d["n_layouts"], pct(d["first_top_p"]), pct(d["first_top_area"]), pct(d["first_biggest"])))
         for sid, q in r2["participants"].items():
             print("  %-9s most likely %s, largest overlap %s, biggest %s, nearest %s | accuracy %s | %s" % (sid, pct(q["first_top_p"]), pct(q["first_top_area"]), pct(q["first_biggest"]), pct(q["first_nearest"]), pct(q["correct"]), q["strategy"][:60]))
+        print_stopping("Experiment 2", r2["stopping"])
         for sid, f in r2["fits"].items():
             print("  %-9s %s" % (sid, f["category"]))
         print("  counts: " + ", ".join("%s %d" % kv for kv in r2["best_model_counts"].items()))
         for m in M.MODELS:
             print("  %-14s first check: nearest %s, most likely %s | accuracy %s | mean probability given to people's first check %s" % (m, pct(r2[m]["first_nearest"]), pct(r2[m]["first_top_p"]), pct(r2[m]["accuracy"]), pct(r2[m]["agree"])))
+
+
+def print_stopping(name, t):
+    print("\nwhat people did once the answer was certain (%s, %d trials)" % (name, t["n_trials"]))
+    for kind, label in (("hit", "a checked object collides"), ("clear", "everything that could collide is cleared")):
+        k = t[kind]
+        print("  %-42s %3d trials: answered immediately %s, checked again %d, answer correct %s" % (label, k["n"], pct(k["immediate_rate"]), k["checked_again"], pct(k["correct_when_settled"])))
+    u = t["never_settled"]
+    print("  answer never became certain                %3d trials: %d with a check left, %d with both checks used; answer correct %s" % (u["n"], u["checks_left"], u["budget_used"], pct(u["correct"])))
 
 
 def strip(o):

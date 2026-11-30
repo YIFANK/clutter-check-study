@@ -46,6 +46,15 @@ rows = [[sid[:4], p["fit"]["category"].replace("+", " / "), "%.1f" % p["fit"]["m
 write("exp1_best_model", ["Participant", "Best model", "BIC gap to runner-up"] + ["BIC: " + lab for _, lab in NAMES[1:]], rows,
       "Experiment 1: best-fitting model per participant (lapse-rate likelihood on first checks; models within 2 BIC points are tied)")
 
+rows = []
+for sid, p in list(R1["participants"].items()) + [("All", {"stopping": R1["stopping"]})]:
+    t = p["stopping"]
+    rows.append([sid[:4], "%d / %d" % (t["hit"]["answered_immediately"], t["hit"]["n"]), "%d / %d" % (t["clear"]["answered_immediately"], t["clear"]["n"]),
+                 t["never_settled"]["checks_left"], t["never_settled"]["budget_used"]])
+write("exp1_stopping", ["Participant", "Answered right away after a collision was found", "Answered right away after everything was cleared",
+                        "Answered while open, check left", "Answered while open, no check left"], rows,
+      "Experiment 1: what people did once the answer was certain (trials answered without a further check / trials where the answer became certain)")
+
 c = R1["cue_effect"]
 write("exp1_cue_effect", ["", "First check on the left side (%)"], [["Left site cued", pct(c["first_check_on_left_when_left_cued"])], ["Right site cued", pct(c["first_check_on_left_when_right_cued"])]],
       "Experiment 1 cue effect over %d layouts seen under both cues" % c["layouts_seen_under_both_cues"])
