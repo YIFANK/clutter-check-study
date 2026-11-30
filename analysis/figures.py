@@ -1,4 +1,4 @@
-"""Draw the figures from analysis/results.json (run analyze.py first).  Usage: python3 analysis/figures.py"""
+"""Draw the figures from analysis/results.json (run analyze.py first). Each figure is a separate file.  Usage: python3 analysis/figures.py"""
 import json
 import os
 
@@ -39,13 +39,15 @@ def grouped(ax, key, title):
     style(ax)
 
 
-fig, axes = plt.subplots(1, 2, figsize=(12.5, 3.9))
-grouped(axes[0], "first_crossing", "First check is an object that could collide")
-grouped(axes[1], "accuracy", "Fits / collides answer is correct")
-axes[0].legend(frameon=False, ncol=5, loc="upper left", bbox_to_anchor=(0, -0.2), handlelength=1, columnspacing=1.4)
-fig.suptitle("Experiment 1: %d participants, %d trials" % (R["n_participants"], R["n_trials"]), x=0.01, ha="left", fontsize=9, color=MUTED)
-fig.tight_layout(rect=(0, 0.02, 1, 0.96))
-fig.savefig(os.path.join(HERE, "fig1_first_check_and_accuracy.png"), dpi=200)
+# one figure per measure, each saved to its own file
+for key, title, fname in (("first_crossing", "First check is an object that could collide", "fig_first_check.png"),
+                          ("accuracy", "Fits / collides answer is correct", "fig_accuracy.png")):
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    grouped(ax, key, title)
+    ax.legend(frameon=False, ncol=5, loc="upper left", bbox_to_anchor=(0, -0.2), handlelength=1, columnspacing=1.2)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, fname), dpi=200)
+    plt.close(fig)
 
 # per participant, on the trials where the closest object cannot change the answer
 P = sorted(R["participants"].items(), key=lambda kv: -kv[1]["agree_decoy_trials"]["task_directed"])
@@ -70,5 +72,5 @@ ax.set_axisbelow(True)
 ax.tick_params(length=0)
 ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.16), handlelength=1)
 fig.tight_layout()
-fig.savefig(os.path.join(HERE, "fig2_participants.png"), dpi=200)
-print("wrote fig1_first_check_and_accuracy.png, fig2_participants.png")
+fig.savefig(os.path.join(HERE, "fig_participants.png"), dpi=200)
+print("wrote fig_first_check.png, fig_accuracy.png, fig_participants.png")
